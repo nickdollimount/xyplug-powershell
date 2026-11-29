@@ -204,7 +204,7 @@ function Write-xyOpsError {
 	)
 
 	process {
-		$enableDebug ? (Write-xyOpsJobOutput '[Write-xyOpsError] Processing reported error...' -Level debug) : $null
+		$null = $enableDebug ? (Write-xyOpsJobOutput '[Write-xyOpsError] Processing reported error...' -Level debug) : $null
 	
 		if ($Halt.IsPresent) {
 			$Script:halted = $true
@@ -222,7 +222,7 @@ function Write-xyOpsError {
 			}
 		}
 	
-		$enableDebug ? (Write-xyOpsJobOutput '[Write-xyOpsError] Processing reported error... Complete' -Level debug) : $null
+		$null = $enableDebug ? (Write-xyOpsJobOutput '[Write-xyOpsError] Processing reported error... Complete' -Level debug) : $null
 	}
 }
 
@@ -240,7 +240,7 @@ function Send-xyOpsProgress {
 		status   = $Status
 	}
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsProgress] Sending job progress:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsProgress] Sending job progress:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
 
 	Send-xyOpsOutput $dataObject
 }
@@ -257,7 +257,7 @@ function Send-xyOpsStatus {
 		status = $Status
 	}
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsStatus] Sending job status:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsStatus] Sending job status:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
 	
 	Send-xyOpsOutput $dataObject
 }
@@ -274,7 +274,7 @@ function New-Filename {
 		return $null
 	}
 
-	$enableDebug ? (Write-xyOpsJobOutput '[New-Filename] Generating a new filename...' -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[New-Filename] Generating a new filename...' -Level debug) : $null
 	
 	if ($Prefix.IsPresent) {
 		$prefix = $Prefix -replace ' ', '_'
@@ -284,7 +284,7 @@ function New-Filename {
 	
 	$filename = "$((![string]::IsNullOrEmpty($prefix)) ? "$($prefix)_" : $null)$($guid).$($fileType)"
 	
-	$enableDebug ? (Write-xyOpsJobOutput '[New-Filename] Generating a new filename... Complete' -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[New-Filename] Generating a new filename... Complete' -Level debug) : $null
 
 	return $filename
 }
@@ -296,26 +296,26 @@ function Send-xyOpsFile {
 		[Parameter(Mandatory = $true, ValueFromPipeline = $true)][string]$Filename
 	)
 
-	$enableDebug ? (Write-xyOpsJobOutput '[Send-xyOpsFile] Adding file to job output list...' -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[Send-xyOpsFile] Adding file to job output list...' -Level debug) : $null
 	
-	$enableDebug ? (Write-xyOpsJobOutput '[Send-xyOpsFile] Checking if file exists...' -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[Send-xyOpsFile] Checking if file exists...' -Level debug) : $null
 
 	$file = @(Get-ChildItem $Filename -ErrorAction SilentlyContinue)
 	if ($file) {
 		if ($file.Length -gt 0) {
 			$null = $filesToUpload.add($Filename)
-			$enableDebug ? (Write-xyOpsJobOutput '[Send-xyOpsFile] File contains data; file added to job output list.' -Level debug) : $null
+			$null = $enableDebug ? (Write-xyOpsJobOutput '[Send-xyOpsFile] File contains data; file added to job output list.' -Level debug) : $null
 		}
 		else {
 			Write-xyOpsJobOutput "[Send-xyOpsFile] The file is 0 bytes.`npath: $($Filename)" -Level error
 		}
 	}
  else {
-		$enableDebug ? (Write-xyOpsJobOutput '[Send-xyOpsFile] Checking if file exists... DOES NOT EXIST' -Level debug) : $null
+		$null = $enableDebug ? (Write-xyOpsJobOutput '[Send-xyOpsFile] Checking if file exists... DOES NOT EXIST' -Level debug) : $null
 		Write-xyOpsJobOutput "[Send-xyOpsFile] The file does not exist.`npath: $($Filename)" -Level error
 	}
 
-	$enableDebug ? (Write-xyOpsJobOutput '[Send-xyOpsFile] Adding file to job output list... Complete' -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[Send-xyOpsFile] Adding file to job output list... Complete' -Level debug) : $null
 }
 
 # MARK: Send-xyOpsPerf
@@ -335,7 +335,7 @@ function Send-xyOpsPerf {
 		$dataObject.perf['scale'] = $Scale
 	}
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsPerf] Sending performance data to job output:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsPerf] Sending performance data to job output:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
 	
 	Send-xyOpsOutput $dataObject
 }
@@ -352,7 +352,7 @@ function Send-xyOpsLabel {
 		label = $Label
 	}
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsLabel] Setting job label:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsLabel] Setting job label:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
 	
 	Send-xyOpsOutput $dataObject
 }
@@ -369,7 +369,7 @@ function Send-xyOpsData {
 		data = $Data
 	}
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsData] Sending data for xyOps processing:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsData] Sending data for xyOps processing:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
 	
 	Send-xyOpsOutput $dataObject
 }
@@ -389,7 +389,7 @@ function Send-xyOpsWorkflowData {
 		}
 	}
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsWorkflowData] Sending workflow data for xyOps processing:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsWorkflowData] Sending workflow data for xyOps processing:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
 	
 	Send-xyOpsOutput $dataObject
 }
@@ -462,7 +462,7 @@ function Send-xyOpsTable {
 			table = $table
 		}
 
-		$enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsTable] Sending table to job output:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
+		$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsTable] Sending table to job output:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
 		
 		Send-xyOpsOutput $dataObject
 	}
@@ -495,7 +495,7 @@ function Send-xyOpsHtml {
 		html = $html
 	}
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsHtml] Sending html to job output:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsHtml] Sending html to job output:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
 
 	Send-xyOpsOutput $dataObject
 }
@@ -525,7 +525,7 @@ function Send-xyOpsText {
 		text = $text
 	}
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsText] Sending text to job output:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsText] Sending text to job output:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
 
 	Send-xyOpsOutput $dataObject
 }
@@ -555,7 +555,7 @@ function Send-xyOpsMarkdown {
 		markdown = $markdown
 	}
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsMarkdown] Sending markdown to job output:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsMarkdown] Sending markdown to job output:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
 		
 	Send-xyOpsOutput $dataObject
 }
@@ -595,7 +595,7 @@ function Get-xyOpsBucketFile {
 	$bucketApiKey = $xyOps.secrets."$($xyOps.params.bucketapikeyvariable)"
 	$apiUri = "$($xyOps.base_url)/api/app/get_bucket/v1?id=$($BucketId)"
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Get-xyOpsBucketFile] Invoking xyOps API: $($apiUri)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Get-xyOpsBucketFile] Invoking xyOps API: $($apiUri)" -Level debug) : $null
 
 	$requestSplat = @{
 		Uri     = $apiUri
@@ -635,7 +635,7 @@ function Get-xyOpsBucketFile {
 
 	$apiUri = "$($xyOps.base_url)/$($filePath)"
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Get-xyOpsBucketFile] Invoking xyOps API: $($apiUri)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Get-xyOpsBucketFile] Invoking xyOps API: $($apiUri)" -Level debug) : $null
 
 	$requestSplat = @{
 		Uri     = $apiUri
@@ -685,7 +685,7 @@ function Add-xyOpsBucketFile {
 	$bucketApiKey = $xyOps.secrets."$($xyOps.params.bucketapikeyvariable)"
 	$apiUri = "$($xyOps.base_url)/api/app/upload_bucket_files/v1?id=$($BucketId)"
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Add-xyOpsBucketFile] Invoking xyOps API: $($apiUri)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Add-xyOpsBucketFile] Invoking xyOps API: $($apiUri)" -Level debug) : $null
 
 	$requestSplat = @{
 		Uri     = $apiUri
@@ -739,7 +739,7 @@ function Remove-xyOpsBucketFile {
 	$bucketApiKey = $xyOps.secrets."$($xyOps.params.bucketapikeyvariable)"
 	$apiUri = "$($xyOps.base_url)/api/app/delete_bucket_file/v1"
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Remove-xyOpsBucketFile] Invoking xyOps API: $($apiUri)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Remove-xyOpsBucketFile] Invoking xyOps API: $($apiUri)" -Level debug) : $null
 
 	$requestSplat = @{
 		Uri     = $apiUri
@@ -793,7 +793,7 @@ function Get-xyOpsBucketData {
 	$bucketApiKey = $xyOps.secrets."$($xyOps.params.bucketapikeyvariable)"
 	$apiUri = "$($xyOps.base_url)/api/app/get_bucket/v1?id=$($BucketId)"
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Get-xyOpsBucketData] Invoking xyOps API: $($apiUri)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Get-xyOpsBucketData] Invoking xyOps API: $($apiUri)" -Level debug) : $null
 
 	$requestSplat = @{
 		Uri     = $apiUri
@@ -846,7 +846,7 @@ function Set-xyOpsBucketData {
 	$bucketApiKey = $xyOps.secrets."$($xyOps.params.bucketapikeyvariable)"
 	$apiUri = "$($xyOps.base_url)/api/app/write_bucket_data/v1?id=$($BucketId)"
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Set-xyOpsBucketData] Invoking xyOps API: $($apiUri)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Set-xyOpsBucketData] Invoking xyOps API: $($apiUri)" -Level debug) : $null
 
 	$requestSplat = @{
 		Uri         = $apiUri
@@ -905,7 +905,7 @@ function Clear-xyOpsBucket {
 	$bucketApiKey = $xyOps.secrets."$($xyOps.params.bucketapikeyvariable)"
 	$apiUri = "$($xyOps.base_url)/api/app/empty_bucket/v1?id=$($BucketId)"
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Clear-xyOpsBucket] Invoking xyOps API: $($apiUri)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Clear-xyOpsBucket] Invoking xyOps API: $($apiUri)" -Level debug) : $null
 
 	$requestSplat = @{
 		Uri         = $apiUri
@@ -1107,7 +1107,7 @@ function Get-xyOpsTags {
 	$bucketApiKey = $xyOps.secrets."$($xyOps.params.bucketapikeyvariable)"
 	$apiUri = "$($xyOps.base_url)/api/app/get_tags/v1"
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Get-xyOpsTags] Invoking xyOps API: $($apiUri)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Get-xyOpsTags] Invoking xyOps API: $($apiUri)" -Level debug) : $null
 
 	$requestSplat = @{
 		Uri     = $apiUri
@@ -1118,7 +1118,7 @@ function Get-xyOpsTags {
 	}
 
 	try {
-		$allTags = [System.Collections.Generic.List[object]]::new(((Invoke-RestMethod @requestSplat).rows))
+		$allTags = (Invoke-RestMethod @requestSplat).rows
 	}
 	catch {
 		$errorRecord = New-XyOpsErrorRecord `
@@ -1150,7 +1150,7 @@ function Get-xyOpsTags {
 	
 			foreach ($tag in $allTags) {
 				if ($tag.title -in $Tags) {
-					$returnTags.Add($tag)
+					[void]$returnTags.Add($tag)
 				}
 			}
 
@@ -1169,7 +1169,13 @@ function Get-xyOpsTags {
 		return $allTagsIndexed
 	}
  else {
-		return , $allTags
+		$returnTags = [System.Collections.Generic.List[object]]::new()
+	
+		foreach ($tag in $allTags) {
+			[void]$returnTags.Add($tag)
+		}
+
+		return , $returnTags
 	}
 }
 
@@ -1195,8 +1201,15 @@ function Send-xyOpsTags {
 				break
 			}
 			default {
-				Write-xyOpsJobOutput -Message "[Send-xyOpsTags] The tag '$($tag)' does not exist. Create the tag under [Scheduler > Tags]." -Level error -Halt
-				break
+				$errorRecord = New-XyOpsErrorRecord `
+					-Message "[Send-xyOpsTags] The tag '$($tag)' does not exist. Create the tag under [Scheduler > Tags]." `
+					-ErrorId 'InvalidData' `
+					-Category ([System.Management.Automation.ErrorCategory]::InvalidData) `
+					-Stage 'Execution' `
+					-Code 'XYOPS_INVALID_TAG' `
+					-TargetObject $null `
+
+				Write-xyOpsError $errorRecord -Halt
 			}
 		}
 	}
@@ -1208,7 +1221,7 @@ function Send-xyOpsTags {
 		}
 	}
 	
-	$enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsTags] Sending job tags:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsTags] Sending job tags:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
 
 	Send-xyOpsOutput $dataObject
 }
@@ -1304,8 +1317,8 @@ function Send-xyOpsEmail {
 		}
 	}
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsEmail] Email form data: $($requestSplat.Form.json)" -Level debug) : $null
-	$enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsEmail] Invoking xyOps API: $($apiUri)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsEmail] Email form data: $($requestSplat.Form.json)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsEmail] Invoking xyOps API: $($apiUri)" -Level debug) : $null
 
 	try {
 		$null = Invoke-RestMethod @requestSplat
@@ -1332,7 +1345,7 @@ function Set-xyOpsJobResult {
 		[Parameter(Mandatory = $true, Position = 2)][string]$Description
 	)
 
-	$enableDebug ? (Write-xyOpsJobOutput '[Set-xyOpsJobResult] Setting job status' -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[Set-xyOpsJobResult] Setting job status' -Level debug) : $null
 	switch ($Status) {
 		'success' {
 			if ($jobStatus.Status -in @($xyOpsJobStatusEnum.success)) {
@@ -1537,7 +1550,7 @@ function Push-xyOpsAction {
 		$actionHash['type'] = 'delete'
 	}
 
-	$enableDebug ? (Write-xyOpsJobOutput "[Push-xyOpsAction] Pushing Action:`n$($actionHash | ConvertTo-Json -Depth 100)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Push-xyOpsAction] Pushing Action:`n$($actionHash | ConvertTo-Json -Depth 100)" -Level debug) : $null
 
 	Send-xyOpsOutput @{
 		xy   = 1
@@ -1565,11 +1578,11 @@ function Protect-xyOpsSensitiveText {
 
 	process {
 		if ([string]::IsNullOrEmpty($xyOps.params.globaltextprotectionmask)) {
-			$enableDebug ? (Write-xyOpsJobOutput '[Protect-xyOpsSensitiveText] No custom mask set; using default mask.' -Level debug) : $null
+			$null = $enableDebug ? (Write-xyOpsJobOutput '[Protect-xyOpsSensitiveText] No custom mask set; using default mask.' -Level debug) : $null
 			$Mask = '********'
 		}
 		else {
-			$enableDebug ? (Write-xyOpsJobOutput "[Protect-xyOpsSensitiveText] Using custom mask: $($xyOps.params.globaltextprotectionmask)" -Level debug) : $null
+			$null = $enableDebug ? (Write-xyOpsJobOutput "[Protect-xyOpsSensitiveText] Using custom mask: $($xyOps.params.globaltextprotectionmask)" -Level debug) : $null
 			$Mask = $xyOps.params.globaltextprotectionmask
 		}
 
@@ -1741,13 +1754,13 @@ try {
 	# Output PowerShell Version
 	Write-xyOpsJobOutput "PowerShell Version: $($PSVersionTable.PSVersion)"
 
-	$enableDebug ? (Write-xyOpsJobOutput '[MAIN] Loading module files...' -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[MAIN] Loading module files...' -Level debug) : $null
 
 	# Import any .psm1 module files provided from a bucket fetch action.
 	if ($xyOps.params.processmodules) {
 		$moduleFiles = (Get-xyOpsInputFiles).FindAll({ $args.filename -like '*.psm1' })
 		foreach ($moduleFile in $moduleFiles) {
-			$enableDebug ? (Write-xyOpsJobOutput "[MAIN] Module file found: $((Get-ChildItem $moduleFile.filename).FullName)" -Level debug) : $null
+			$null = $enableDebug ? (Write-xyOpsJobOutput "[MAIN] Module file found: $((Get-ChildItem $moduleFile.filename).FullName)" -Level debug) : $null
 			try {
 				Write-xyOpsJobOutput "Loading module file: $($moduleFile.filename)"
 				Import-Module "./$($moduleFile.filename)"
@@ -1767,14 +1780,14 @@ try {
 		}
 	}
 	else {
-		$enableDebug ? (Write-xyOpsJobOutput '[MAIN] No module files to load' -Level debug) : $null
+		$null = $enableDebug ? (Write-xyOpsJobOutput '[MAIN] No module files to load' -Level debug) : $null
 	}
 
-	$enableDebug ? (Write-xyOpsJobOutput '[MAIN] Loading module files... Complete' -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[MAIN] Loading module files... Complete' -Level debug) : $null
 
 	Write-xyOpsJobOutput 'Job Started'
 
-	$enableDebug ? (Write-xyOpsJobOutput '[MAIN] Checking code block...' -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[MAIN] Checking code block...' -Level debug) : $null
 
 	try {
 		$command = [scriptblock]::create($xyOps.params.command)
@@ -1792,9 +1805,9 @@ try {
 		Write-xyOpsError $errorRecord -Halt
 	}
 
-	$enableDebug ? (Write-xyOpsJobOutput '[MAIN] Checking code block... Complete' -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[MAIN] Checking code block... Complete' -Level debug) : $null
 	
-	$enableDebug ? (Write-xyOpsJobOutput '[MAIN] Executing code block...' -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[MAIN] Executing code block...' -Level debug) : $null
 	& $command
 }
 catch {
@@ -1808,9 +1821,9 @@ catch {
 	}
 }
 finally {
-	$enableDebug ? (Write-xyOpsJobOutput '[MAIN] Executing code block... Complete' -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[MAIN] Executing code block... Complete' -Level debug) : $null
 	if ($filesToUpload.Count -gt 0) {
-		$enableDebug ? (Write-xyOpsJobOutput "[MAIN] There are $($filesToUpload.Count) files to upload to the job output." -Level debug) : $null
+		$null = $enableDebug ? (Write-xyOpsJobOutput "[MAIN] There are $($filesToUpload.Count) files to upload to the job output." -Level debug) : $null
 		$output = [pscustomobject]@{
 			xy    = 1
 			files = @()
@@ -1831,11 +1844,11 @@ finally {
 	
 	Write-xyOpsJobOutput 'Job Finished'
 	# Report status
-	$enableDebug ? (Write-xyOpsJobOutput '[MAIN] Reporting job status...' -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[MAIN] Reporting job status...' -Level debug) : $null
 	Send-xyOpsOutput ([pscustomobject]@{
 			xy          = 1
 			code        = $jobStatus.Status
 			description = $jobStatus.Description
 		})
-	$enableDebug ? (Write-xyOpsJobOutput '[MAIN] Reporting job status... Complete' -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[MAIN] Reporting job status... Complete' -Level debug) : $null
 }
