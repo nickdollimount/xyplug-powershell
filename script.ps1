@@ -95,6 +95,174 @@ function New-XyOpsErrorRecord {
 	)
 }
 
+# MARK: Invoke-xyOpsRestApi
+function Invoke-xyOpsRestApi {
+	[CmdletBinding(DefaultParameterSetName = 'BySecretVariable')]
+	param(
+		[Parameter(Mandatory = $true, Position = 0)][string]$Endpoint,
+		[Parameter(Mandatory = $false)][ValidateSet('GET', 'POST', 'PUT', 'PATCH', 'DELETE')][string]$Method = 'GET',
+		[Parameter(Mandatory = $false, ParameterSetName = 'BySecretVariable')][string]$ApiKeyVariableName = $xyOps.params.bucketapikeyvariable,
+		[Parameter(Mandatory = $true, ParameterSetName = 'DirectKey')][string]$ApiKey,
+		[Parameter(Mandatory = $false)][hashtable]$Query,
+		[Parameter(Mandatory = $false)][object]$Body,
+		[Parameter(Mandatory = $false)][hashtable]$Form,
+		[Parameter(Mandatory = $false)][string]$ContentType = 'application/json',
+		[Parameter(Mandatory = $false)][hashtable]$Headers = @{},
+		[Parameter(Mandatory = $false)][string]$ErrorMessage = 'There was a problem communicating with the xyOps API.',
+		[Parameter(Mandatory = $false)][System.Management.Automation.ErrorCategory]$ErrorCategory = [System.Management.Automation.ErrorCategory]::ReadError,
+		[Parameter(Mandatory = $false)][switch]$NoHalt
+	)
+
+	if ([string]::IsNullOrWhiteSpace($xyOps.base_url)) {
+		$errorRecord = New-XyOpsErrorRecord `
+			-Message 'xyOps base URL is not available in job context.' `
+			-ErrorId 'MissingBaseUrl' `
+			-Category ([System.Management.Automation.ErrorCategory]::InvalidOperation) `
+			-Stage 'Configuration' `
+			-Code 'XYOPS_MISSING_BASE_URL' `
+			-TargetObject '$xyOps.base_url'
+
+		if ($NoHalt) {
+			Write-xyOpsError $errorRecord
+			return $null
+		}
+		Write-xyOpsError $errorRecord -Halt
+	}
+
+	$resolvedApiKey = $null
+	if ($PSCmdlet.ParameterSetName -eq 'DirectKey') {
+		$resolvedApiKey = $ApiKey
+	}
+	else {
+		if ([string]::IsNullOrEmpty($xyOps.Secrets)) {
+			$errorRecord = New-XyOpsErrorRecord `
+				-Message 'No secrets have been assigned to this plugin or event. API access is unavailable.' `
+				-ErrorId 'MissingSecrets' `
+				-Category ([System.Management.Automation.ErrorCategory]::ObjectNotFound) `
+				-Stage 'Configuration' `
+				-Code 'XYOPS_MISSING_SECRETS' `
+				-TargetObject '$xyOps.Secrets'
+
+			if ($NoHalt) {
+				Write-xyOpsError $errorRecord
+				return $null
+			}
+			Write-xyOpsError $errorRecord -Halt
+		}
+
+		if ([string]::IsNullOrWhiteSpace($ApiKeyVariableName)) {
+			$errorRecord = New-XyOpsErrorRecord `
+				-Message 'No API key secret variable name was provided or configured.' `
+				-ErrorId 'MissingApiKeyVariable' `
+				-Category ([System.Management.Automation.ErrorCategory]::InvalidArgument) `
+				-Stage 'Configuration' `
+				-Code 'XYOPS_MISSING_API_KEY_VAR' `
+				-TargetObject '$ApiKeyVariableName'
+
+			if ($NoHalt) {
+				Write-xyOpsError $errorRecord
+				return $null
+			}
+			Write-xyOpsError $errorRecord -Halt
+		}
+
+		$resolvedApiKey = $xyOps.secrets."$ApiKeyVariableName"
+		if ([string]::IsNullOrWhiteSpace($resolvedApiKey)) {
+			$errorRecord = New-XyOpsErrorRecord `
+				-Message "Secret '$ApiKeyVariableName' was not found or is empty." `
+				-ErrorId 'InvalidSecret' `
+				-Category ([System.Management.Automation.ErrorCategory]::ObjectNotFound) `
+				-Stage 'Configuration' `
+				-Code 'XYOPS_INVALID_SECRET' `
+				-TargetObject $ApiKeyVariableName
+
+			if ($NoHalt) {
+				Write-xyOpsError $errorRecord
+				return $null
+			}
+			Write-xyOpsError $errorRecord -Halt
+		}
+	}
+
+	$baseUri = $xyOps.base_url.TrimEnd('/')
+	$cleanEndpoint = $Endpoint.TrimStart('/')
+	$apiUri = "$baseUri/$cleanEndpoint"
+
+	if ($Query -and $Query.Count -gt 0) {
+		$encodedPairs = foreach ($k in $Query.Keys) {
+			if ($null -ne $Query[$k] -and [string]$Query[$k] -ne '') {
+				$encodedKey = [System.Uri]::EscapeDataString([string]$k)
+				$encodedVal = [System.Uri]::EscapeDataString([string]$Query[$k])
+				"$encodedKey=$encodedVal"
+			}
+		}
+		if ($encodedPairs) {
+			$separator = $apiUri.Contains('?') ? '&' : '?'
+			$apiUri = "$apiUri$separator$($encodedPairs -join '&')"
+		}
+	}
+
+	$mergedHeaders = @{}
+	foreach ($key in $Headers.Keys) {
+		$mergedHeaders[$key] = $Headers[$key]
+	}
+	$mergedHeaders['X-API-KEY'] = $resolvedApiKey
+
+	$requestSplat = @{
+		Uri     = $apiUri
+		Method  = $Method
+		Headers = $mergedHeaders
+	}
+
+	if ($Form) {
+		$requestSplat['Form'] = $Form
+	}
+	elseif ($null -ne $Body) {
+		if ($Body -is [string]) {
+			$requestSplat['Body'] = $Body
+		}
+		else {
+			$requestSplat['Body'] = ($Body | ConvertTo-Json -Depth 100)
+		}
+		if ($ContentType) {
+			$requestSplat['ContentType'] = $ContentType
+		}
+	}
+
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Invoke-xyOpsRestApi] $Method $apiUri" -Level debug) : $null
+
+	try {
+		return Invoke-RestMethod @requestSplat
+	}
+	catch {
+		$statusCode = $null
+		if ($_.Exception.Response -and $_.Exception.Response.StatusCode) {
+			$statusCode = [int]$_.Exception.Response.StatusCode
+		}
+
+		$errorRecord = New-XyOpsErrorRecord `
+			-Message $ErrorMessage `
+			-ErrorId 'APIError' `
+			-Category $ErrorCategory `
+			-Stage 'Execution' `
+			-Code 'XYOPS_API_ERROR' `
+			-TargetObject $apiUri `
+			-Details @{
+				Method     = $Method
+				Endpoint   = "/$cleanEndpoint"
+				StatusCode = $statusCode
+			} `
+			-InnerErrorRecord $_
+
+		if ($NoHalt) {
+			Write-xyOpsError $errorRecord
+			return $null
+		}
+
+		Write-xyOpsError $errorRecord -Halt
+	}
+}
+
 # MARK: Send-xyOpsOutput
 function Send-xyOpsOutput {
 	[CmdletBinding()]
