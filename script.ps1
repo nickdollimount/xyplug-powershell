@@ -189,10 +189,10 @@ function Invoke-xyOpsRestApi {
 	$apiUri = "$baseUri/$cleanEndpoint"
 
 	if ($Query -and $Query.Count -gt 0) {
-		$encodedPairs = foreach ($k in $Query.Keys) {
-			if ($null -ne $Query[$k] -and [string]$Query[$k] -ne '') {
-				$encodedKey = [System.Uri]::EscapeDataString([string]$k)
-				$encodedVal = [System.Uri]::EscapeDataString([string]$Query[$k])
+		$encodedPairs = foreach ($key in $Query.Keys) {
+			if ($null -ne $Query[$key] -and [string]$Query[$key] -ne '') {
+				$encodedKey = [System.Uri]::EscapeDataString([string]$key)
+				$encodedVal = [System.Uri]::EscapeDataString([string]$Query[$key])
 				"$encodedKey=$encodedVal"
 			}
 		}
