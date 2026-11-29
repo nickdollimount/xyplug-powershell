@@ -40,33 +40,15 @@ class XyOpsPluginException : System.Exception {
 function New-XyOpsErrorRecord {
 	[CmdletBinding()]
 	param (
-		[Parameter(Mandatory)]
-		[string]$Message,
-
-		[Parameter()]
-		[string]$ErrorId = 'XyOpsPluginError',
-
-		[Parameter()]
-		[System.Management.Automation.ErrorCategory]$Category = [System.Management.Automation.ErrorCategory]::NotSpecified,
-
-		[Parameter()]
-		[ValidateSet('Configuration', 'Execution')]
-		[string]$Stage = 'Execution',
-
-		[Parameter()]
-		[string]$Code = 'XYOPS_PLUGIN_ERROR',
-
-		[Parameter()]
-		[object]$TargetObject = $null,
-
-		[Parameter()]
-		[object]$Details = $null,
-
-		[Parameter()]
-		[System.Management.Automation.ErrorRecord]$InnerErrorRecord = $null,
-
-		[Parameter()]
-		[System.Exception]$InnerException = $null
+		[Parameter(Mandatory)][string]$Message,
+		[Parameter()][string]$ErrorId = 'XyOpsPluginError',
+		[Parameter()][System.Management.Automation.ErrorCategory]$Category = [System.Management.Automation.ErrorCategory]::NotSpecified,
+		[Parameter()][ValidateSet('Configuration', 'Execution')][string]$Stage = 'Execution',
+		[Parameter()][string]$Code = 'XYOPS_PLUGIN_ERROR',
+		[Parameter()][object]$TargetObject = $null,
+		[Parameter()][object]$Details = $null,
+		[Parameter()][System.Management.Automation.ErrorRecord]$InnerErrorRecord = $null,
+		[Parameter()][System.Exception]$InnerException = $null
 	)
 
 	$rootException = if ($InnerException) {
@@ -108,6 +90,7 @@ function Invoke-xyOpsRestApi {
 		[Parameter(Mandatory = $false)][hashtable]$Form,
 		[Parameter(Mandatory = $false)][string]$ContentType = 'application/json',
 		[Parameter(Mandatory = $false)][hashtable]$Headers = @{},
+		[Parameter(Mandatory = $false)][string]$OutFilename,
 		[Parameter(Mandatory = $false)][string]$ErrorMessage = 'There was a problem communicating with the xyOps API.',
 		[Parameter(Mandatory = $false)][System.Management.Automation.ErrorCategory]$ErrorCategory = [System.Management.Automation.ErrorCategory]::ReadError,
 		[Parameter(Mandatory = $false)][switch]$NoHalt
@@ -232,7 +215,12 @@ function Invoke-xyOpsRestApi {
 	$null = $enableDebug ? (Write-xyOpsJobOutput "[Invoke-xyOpsRestApi] $Method $apiUri" -Level debug) : $null
 
 	try {
-		return Invoke-RestMethod @requestSplat
+		if ($PSBoundParameters.ContainsKey('OutFilename') -and -not [string]::IsNullOrWhiteSpace($OutFilename)) {
+			Invoke-RestMethod @requestSplat -OutFile "./$($OutFilename)"
+		}
+		else {
+			return Invoke-RestMethod @requestSplat
+		}
 	}
 	catch {
 		$statusCode = $null
@@ -248,10 +236,10 @@ function Invoke-xyOpsRestApi {
 			-Code 'XYOPS_API_ERROR' `
 			-TargetObject $apiUri `
 			-Details @{
-				Method     = $Method
-				Endpoint   = "/$cleanEndpoint"
-				StatusCode = $statusCode
-			} `
+			Method     = $Method
+			Endpoint   = "/$cleanEndpoint"
+			StatusCode = $statusCode
+		} `
 			-InnerErrorRecord $_
 
 		if ($NoHalt) {
@@ -748,46 +736,13 @@ function Get-xyOpsBucketFile {
 		[Parameter(Mandatory = $false, Position = 2)][string]$OutFilename
 	)
 
-	if ([string]::IsNullOrEmpty($xyOps.Secrets)) {
-		$errorRecord = New-XyOpsErrorRecord `
-			-Message 'No secrets have been assigned to this plugin or event. Bucket access is currently unavailable.' `
-			-ErrorId 'MissingSecrets' `
-			-Category ([System.Management.Automation.ErrorCategory]::ObjectNotFound) `
-			-Stage 'Execution' `
-			-Code 'XYOPS_MISSING_SECRETS' `
-			-TargetObject '$xyOps.Secrets'
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[Get-xyOpsBucketFile] Retrieving bucket data.' -Level debug) : $null
 
-		Write-xyOpsError $errorRecord -Halt
-	}
-
-	$bucketApiKey = $xyOps.secrets."$($xyOps.params.bucketapikeyvariable)"
-	$apiUri = "$($xyOps.base_url)/api/app/get_bucket/v1?id=$($BucketId)"
-
-	$null = $enableDebug ? (Write-xyOpsJobOutput "[Get-xyOpsBucketFile] Invoking xyOps API: $($apiUri)" -Level debug) : $null
-
-	$requestSplat = @{
-		Uri     = $apiUri
-		Method  = 'GET'
-		Headers = @{
-			'X-API-KEY' = $bucketApiKey
-		}
-	}
-
-	try {
-		$bucketData = (Invoke-RestMethod @requestSplat)
-	}
-	catch {
-		$errorRecord = New-XyOpsErrorRecord `
-			-Message 'There was a problem retrieving the specified bucket details.' `
-			-ErrorId 'APIError' `
-			-Category ([System.Management.Automation.ErrorCategory]::ReadError) `
-			-Stage 'Execution' `
-			-Code 'XYOPS_API_ERROR' `
-			-TargetObject $null `
-			-InnerErrorRecord $_
-
-		Write-xyOpsError $errorRecord -Halt
-	}
+	$bucketData = Invoke-xyOpsRestApi `
+		-Endpoint '/api/app/get_bucket/v1' `
+		-Method 'GET' `
+		-Query @{ id = $BucketId } `
+		-ErrorMessage 'There was a problem retrieving the specified bucket details.'
 
 	if ([string]::IsNullOrEmpty($bucketData.files)) {
 		Write-xyOpsJobOutput 'There are no files in specified bucket.'
@@ -801,33 +756,14 @@ function Get-xyOpsBucketFile {
 		return
 	}
 
-	$apiUri = "$($xyOps.base_url)/$($filePath)"
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[Get-xyOpsBucketFile] Downloading bucket file.' -Level debug) : $null
 
-	$null = $enableDebug ? (Write-xyOpsJobOutput "[Get-xyOpsBucketFile] Invoking xyOps API: $($apiUri)" -Level debug) : $null
-
-	$requestSplat = @{
-		Uri     = $apiUri
-		Method  = 'GET'
-		Headers = @{
-			'X-API-KEY' = $bucketApiKey
-		}
-	}
-
-	try {
-		Invoke-RestMethod @requestSplat -OutFile "./$(($OutFilename) ? $OutFilename : $Filename)"
-	}
-	catch {
-		$errorRecord = New-XyOpsErrorRecord `
-			-Message 'There was a problem downloading the requested file.' `
-			-ErrorId 'APIError' `
-			-Category ([System.Management.Automation.ErrorCategory]::ReadError) `
-			-Stage 'Execution' `
-			-Code 'XYOPS_API_ERROR' `
-			-TargetObject $null `
-			-InnerErrorRecord $_
-
-		Write-xyOpsError $errorRecord -Halt
-	}
+	$null = Invoke-xyOpsRestApi `
+		-Endpoint $filePath `
+		-Method 'GET' `
+		-Query @{ id = $BucketId } `
+		-ErrorMessage 'There was a problem downloading the bucket file.' `
+		-OutFilename (($OutFilename) ? $OutFilename : $Filename)
 }
 
 # MARK: Add-xyOpsBucketFile
@@ -838,50 +774,16 @@ function Add-xyOpsBucketFile {
 		[Parameter(Mandatory = $true, Position = 1)][string]$Filename
 	)
 
-	if ([string]::IsNullOrEmpty($xyOps.Secrets)) {
-		$errorRecord = New-XyOpsErrorRecord `
-			-Message 'No secrets have been assigned to this plugin or event. Bucket access is currently unavailable.' `
-			-ErrorId 'MissingSecrets' `
-			-Category ([System.Management.Automation.ErrorCategory]::ObjectNotFound) `
-			-Stage 'Execution' `
-			-Code 'XYOPS_MISSING_SECRETS' `
-			-TargetObject '$xyOps.Secrets'
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[Add-xyOpsBucketFile] Uploading file to bucket.' -Level debug) : $null
 
-		Write-xyOpsError $errorRecord -Halt
-	}
+	$null = Invoke-xyOpsRestApi `
+		-Endpoint '/api/app/upload_bucket_files/v1' `
+		-Method 'POST' `
+		-Query @{ id = $BucketId } `
+		-Form @{ file = (Get-Item -Path $Filename) } `
+		-ErrorMessage 'There was an issue uploading the file.'
 
-	$bucketApiKey = $xyOps.secrets."$($xyOps.params.bucketapikeyvariable)"
-	$apiUri = "$($xyOps.base_url)/api/app/upload_bucket_files/v1?id=$($BucketId)"
-
-	$null = $enableDebug ? (Write-xyOpsJobOutput "[Add-xyOpsBucketFile] Invoking xyOps API: $($apiUri)" -Level debug) : $null
-
-	$requestSplat = @{
-		Uri     = $apiUri
-		Method  = 'POST'
-		Headers = @{
-			'X-API-KEY' = $bucketApiKey
-		}
-		Form    = @{
-			file = (Get-Item -Path $Filename)
-		}
-	}
-
-	try {
-		Invoke-RestMethod @requestSplat
-		Write-xyOpsJobOutput "File [$($Filename)] uploaded to Bucket [$($BucketId)]."
-	}
-	catch {
-		$errorRecord = New-XyOpsErrorRecord `
-			-Message 'There was a problem uploading the requested file.' `
-			-ErrorId 'APIError' `
-			-Category ([System.Management.Automation.ErrorCategory]::ReadError) `
-			-Stage 'Execution' `
-			-Code 'XYOPS_API_ERROR' `
-			-TargetObject $null `
-			-InnerErrorRecord $_
-
-		Write-xyOpsError $errorRecord -Halt
-	}
+	Write-xyOpsJobOutput "File [$($Filename)] uploaded to Bucket [$($BucketId)]."
 }
 
 # MARK: Remove-xyOpsBucketFile
@@ -891,52 +793,17 @@ function Remove-xyOpsBucketFile {
 		[Parameter(Mandatory = $true, Position = 0)][string]$BucketId,
 		[Parameter(Mandatory = $true, Position = 1)][string]$Filename
 	)
-	
-	if ([string]::IsNullOrEmpty($xyOps.Secrets)) {
-		$errorRecord = New-XyOpsErrorRecord `
-			-Message 'No secrets have been assigned to this plugin or event. Bucket access is currently unavailable.' `
-			-ErrorId 'MissingSecrets' `
-			-Category ([System.Management.Automation.ErrorCategory]::ObjectNotFound) `
-			-Stage 'Execution' `
-			-Code 'XYOPS_MISSING_SECRETS' `
-			-TargetObject '$xyOps.Secrets'
 
-		Write-xyOpsError $errorRecord -Halt
-	}
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[Remove-xyOpsBucketFile] Deleting bucket file.' -Level debug) : $null
 
-	$bucketApiKey = $xyOps.secrets."$($xyOps.params.bucketapikeyvariable)"
-	$apiUri = "$($xyOps.base_url)/api/app/delete_bucket_file/v1"
+	$null = Invoke-xyOpsRestApi `
+		-Endpoint '/api/app/delete_bucket_file/v1' `
+		-Method 'POST' `
+		-Body @{ id = $BucketId; filename = $Filename } `
+		-ErrorMessage 'There was a problem deleting the bucket file.' `
+		-OutFilename (($OutFilename) ? $OutFilename : $Filename)
 
-	$null = $enableDebug ? (Write-xyOpsJobOutput "[Remove-xyOpsBucketFile] Invoking xyOps API: $($apiUri)" -Level debug) : $null
-
-	$requestSplat = @{
-		Uri     = $apiUri
-		Method  = 'POST'
-		Headers = @{
-			'X-API-KEY' = $bucketApiKey
-		}
-		Body    = @{
-			id       = $BucketId
-			filename = $Filename
-		}
-	}
-
-	try {
-		$null = Invoke-RestMethod @requestSplat
-		Write-xyOpsJobOutput "File [$($Filename)] was deleted from Bucket [$($BucketId)]."
-	}
-	catch {
-		$errorRecord = New-XyOpsErrorRecord `
-			-Message 'There was a problem deleting the specified bucket details.' `
-			-ErrorId 'APIError' `
-			-Category ([System.Management.Automation.ErrorCategory]::ReadError) `
-			-Stage 'Execution' `
-			-Code 'XYOPS_API_ERROR' `
-			-TargetObject $null `
-			-InnerErrorRecord $_
-
-		Write-xyOpsError $errorRecord -Halt
-	}
+	Write-xyOpsJobOutput "File [$($Filename)] was deleted from Bucket [$($BucketId)]."
 }
 
 # MARK: Get-xyOpsBucketData
@@ -946,48 +813,15 @@ function Get-xyOpsBucketData {
 		[Parameter(Mandatory = $true, Position = 0)][string]$BucketId
 	)
 
-	if ([string]::IsNullOrEmpty($xyOps.Secrets)) {
-		$errorRecord = New-XyOpsErrorRecord `
-			-Message 'No secrets have been assigned to this plugin or event. Bucket access is currently unavailable.' `
-			-ErrorId 'MissingSecrets' `
-			-Category ([System.Management.Automation.ErrorCategory]::ObjectNotFound) `
-			-Stage 'Execution' `
-			-Code 'XYOPS_MISSING_SECRETS' `
-			-TargetObject '$xyOps.Secrets'
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[Get-xyOpsBucketData] Retrieving bucket data.' -Level debug) : $null
 
-		Write-xyOpsError $errorRecord -Halt
-	}
+	$bucketData = Invoke-xyOpsRestApi `
+		-Endpoint '/api/app/get_bucket/v1' `
+		-Method 'GET' `
+		-Query @{ id = $BucketId } `
+		-ErrorMessage 'There was a problem retrieving the specified bucket data.'
 
-	$bucketApiKey = $xyOps.secrets."$($xyOps.params.bucketapikeyvariable)"
-	$apiUri = "$($xyOps.base_url)/api/app/get_bucket/v1?id=$($BucketId)"
-
-	$null = $enableDebug ? (Write-xyOpsJobOutput "[Get-xyOpsBucketData] Invoking xyOps API: $($apiUri)" -Level debug) : $null
-
-	$requestSplat = @{
-		Uri     = $apiUri
-		Method  = 'GET'
-		Headers = @{
-			'X-API-KEY' = $bucketApiKey
-		}
-	}
-
-	try {
-		$bucketData = (Invoke-RestMethod @requestSplat).data
-	}
-	catch {
-		$errorRecord = New-XyOpsErrorRecord `
-			-Message 'There was a problem retrieving the specified bucket details.' `
-			-ErrorId 'APIError' `
-			-Category ([System.Management.Automation.ErrorCategory]::ReadError) `
-			-Stage 'Execution' `
-			-Code 'XYOPS_API_ERROR' `
-			-TargetObject $null `
-			-InnerErrorRecord $_
-
-		Write-xyOpsError $errorRecord -Halt
-	}
-
-	return $bucketData
+	return $bucketData.data
 }
 
 # MARK: Set-xyOpsBucketData
@@ -999,58 +833,25 @@ function Set-xyOpsBucketData {
 		[Parameter(Mandatory = $true, Position = 2)][object]$InputObject
 	)
 
-	if ([string]::IsNullOrEmpty($xyOps.Secrets)) {
-		$errorRecord = New-XyOpsErrorRecord `
-			-Message 'No secrets have been assigned to this plugin or event. Bucket access is currently unavailable.' `
-			-ErrorId 'MissingSecrets' `
-			-Category ([System.Management.Automation.ErrorCategory]::ObjectNotFound) `
-			-Stage 'Execution' `
-			-Code 'XYOPS_MISSING_SECRETS' `
-			-TargetObject '$xyOps.Secrets'
-
-		Write-xyOpsError $errorRecord -Halt
-	}
-
-	$bucketApiKey = $xyOps.secrets."$($xyOps.params.bucketapikeyvariable)"
-	$apiUri = "$($xyOps.base_url)/api/app/write_bucket_data/v1?id=$($BucketId)"
-
 	$null = $enableDebug ? (Write-xyOpsJobOutput "[Set-xyOpsBucketData] Invoking xyOps API: $($apiUri)" -Level debug) : $null
-
-	$requestSplat = @{
-		Uri         = $apiUri
-		Method      = 'POST'
-		Headers     = @{
-			'X-API-KEY' = $bucketApiKey
+	
+	$null = Invoke-xyOpsRestApi `
+		-Endpoint '/api/app/write_bucket_data/v1' `
+		-Method 'POST' `
+		-Query @{ id = $BucketId } `
+		-Body @{
+		data = [PSCustomObject]@{
+			"$($Key)" = $InputObject
 		}
-		ContentType = 'application/json'
-		Body        = @{
-			data = [PSCustomObject]@{
-				"$($Key)" = $InputObject
-			}
-		} | ConvertTo-Json -Depth 100
-	}
+	} `
+		-ErrorMessage 'There was an issue updating the bucket data.'
 
-	try {
-		$null = Invoke-RestMethod @requestSplat
-		Write-xyOpsJobOutput "Bucket [$($BucketId)] data updated."
-	}
-	catch {
-		$errorRecord = New-XyOpsErrorRecord `
-			-Message 'There was a problem updating the specified bucket.' `
-			-ErrorId 'APIError' `
-			-Category ([System.Management.Automation.ErrorCategory]::WriteError) `
-			-Stage 'Execution' `
-			-Code 'XYOPS_API_ERROR' `
-			-TargetObject $null `
-			-InnerErrorRecord $_
-
-		Write-xyOpsError $errorRecord -Halt
-	}
+	Write-xyOpsJobOutput "Bucket [$($BucketId)] data updated."
 }
 
 # MARK: Clear-xyOpsBucket
 function Clear-xyOpsBucket {
-	[CmdletBinding()]
+	[CmdletBinding(DefaultParameterSetName = 'All')]
 	param(
 		[Parameter(Mandatory = $true, Position = 0)][string]$BucketId,
 		[Parameter(Mandatory = $true, ParameterSetName = 'FilesOnly')][switch]$FilesOnly,
@@ -1058,52 +859,17 @@ function Clear-xyOpsBucket {
 		[Parameter(Mandatory = $true, ParameterSetName = 'All')][switch]$All
 	)
 
-	if ([string]::IsNullOrEmpty($xyOps.Secrets)) {
-		$errorRecord = New-XyOpsErrorRecord `
-			-Message 'No secrets have been assigned to this plugin or event. Bucket access is currently unavailable.' `
-			-ErrorId 'MissingSecrets' `
-			-Category ([System.Management.Automation.ErrorCategory]::ObjectNotFound) `
-			-Stage 'Execution' `
-			-Code 'XYOPS_MISSING_SECRETS' `
-			-TargetObject '$xyOps.Secrets'
-
-		Write-xyOpsError $errorRecord -Halt
-	}
-
-	$bucketApiKey = $xyOps.secrets."$($xyOps.params.bucketapikeyvariable)"
-	$apiUri = "$($xyOps.base_url)/api/app/empty_bucket/v1?id=$($BucketId)"
-
 	$null = $enableDebug ? (Write-xyOpsJobOutput "[Clear-xyOpsBucket] Invoking xyOps API: $($apiUri)" -Level debug) : $null
-
-	$requestSplat = @{
-		Uri         = $apiUri
-		Method      = 'POST'
-		Headers     = @{
-			'X-API-KEY' = $bucketApiKey
-		}
-		ContentType = 'application/json'
-		Body        = @{
-			files = ($FilesOnly -or $All) ? $true : $false
-			data  = ($DataOnly -or $All) ? $true : $false
-		} | ConvertTo-Json -Depth 100
-	}
-
-	try {
-		$null = Invoke-RestMethod @requestSplat
-		Write-xyOpsJobOutput "Bucket [$($BucketId)] data cleared."
-	}
-	catch {
-		$errorRecord = New-XyOpsErrorRecord `
-			-Message 'There was a problem clearing the specified bucket.' `
-			-ErrorId 'APIError' `
-			-Category ([System.Management.Automation.ErrorCategory]::ReadError) `
-			-Stage 'Execution' `
-			-Code 'XYOPS_API_ERROR' `
-			-TargetObject $null `
-			-InnerErrorRecord $_
-
-		Write-xyOpsError $errorRecord -Halt
-	}
+	$null = Invoke-xyOpsRestApi `
+		-Endpoint '/api/app/empty_bucket/v1' `
+		-Method 'POST' `
+		-Query @{ id = $BucketId } `
+		-Body @{
+		files = ($FilesOnly -or $All) ? $true : $false
+		data  = ($DataOnly -or $All) ? $true : $false
+	} `
+		-ErrorMessage 'There was an issue clearing the bucket data.'
+	Write-xyOpsJobOutput "Bucket [$($BucketId)] data cleared [$($PSBoundParameters.ContainsKey('FilesOnly') ? 'Files Only' : $null)$($PSBoundParameters.ContainsKey('DataOnly') ? 'Data Only' : $null)$($PSBoundParameters.ContainsKey('All') ? 'Files and Data' : $null)]."
 }
 
 # MARK: Get-xyOpsCache
@@ -1112,28 +878,26 @@ function Get-xyOpsCache {
 	param(
 		[Parameter(Mandatory = $true, Position = 0)][string]$Key
 	)
+		
 	if ([string]::IsNullOrEmpty($xyOps.Secrets)) {
 		$errorRecord = New-XyOpsErrorRecord `
-			-Message 'No secrets have been assigned to this plugin or event. Cache is currently unavailable.' `
+			-Message 'No secrets have been assigned to this plugin or event. Bucket access is currently unavailable.' `
 			-ErrorId 'MissingSecrets' `
 			-Category ([System.Management.Automation.ErrorCategory]::ObjectNotFound) `
 			-Stage 'Execution' `
 			-Code 'XYOPS_MISSING_SECRETS' `
 			-TargetObject '$xyOps.Secrets'
-
+			
 		Write-xyOpsError $errorRecord -Halt
 	}
-
+		
 	$cacheBucketId = $xyOps.secrets."$($xyOps.params.cachebucketidvariable)"
-
-	try {
-		$bucketData = Get-xyOpsBucketData -BucketId $cacheBucketId
-		$cacheData = $bucketData."$($Key)"
-		return $cacheData
-	}
-	catch {
-		Write-xyOpsJobOutput "There was an issue retrieving cache [$($Key)]." -Level error
-	}
+		
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[Get-xyOpsCache] Retrieving cache data.' -Level debug) : $null
+	
+	$bucketData = Get-xyOpsBucketData -BucketId $cacheBucketId
+	$cacheData = $bucketData."$($Key)"
+	return $cacheData
 }
 
 # MARK: Set-xyOpsCache
@@ -1152,19 +916,17 @@ function Set-xyOpsCache {
 			-Stage 'Execution' `
 			-Code 'XYOPS_MISSING_SECRETS' `
 			-TargetObject '$xyOps.Secrets'
-
+			
 		Write-xyOpsError $errorRecord -Halt
 	}
-
+		
 	$cacheBucketId = $xyOps.secrets."$($xyOps.params.cachebucketidvariable)"
+		
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[Get-xyOpsCache] Setting cache data.' -Level debug) : $null
 
-	try {
-		Set-xyOpsBucketData -BucketId $cacheBucketId -Key $Key -InputObject $InputObject
-		Write-xyOpsJobOutput "Cache updated [$($Key)]."
-	}
-	catch {
-		Write-xyOpsJobOutput "There was an issue updating cache [$($Key)]." -Level error
-	}
+	Set-xyOpsBucketData -BucketId $cacheBucketId -Key $Key -InputObject $InputObject
+
+	Write-xyOpsJobOutput "Cache updated [$($Key)]."
 }
 
 # MARK: Clear-xyOpsCache
@@ -1189,13 +951,8 @@ function Clear-xyOpsCache {
 	$cacheBucketId = $xyOps.secrets."$($xyOps.params.cachebucketidvariable)"
 
 	foreach ($Key in $Keys) {
-		try {
-			Set-xyOpsBucketData -BucketId $cacheBucketId -Key $Key -InputObject @{}
-			Write-xyOpsJobOutput "Cache cleared [$($Key)]."
-		}
-		catch {
-			Write-xyOpsJobOutput "There was an issue updating cache [$($Key)]." -Level error
-		}
+		Set-xyOpsBucketData -BucketId $cacheBucketId -Key $Key -InputObject @{}
+		Write-xyOpsJobOutput "Cache cleared [$($Key)]."
 	}
 }
 
@@ -1260,46 +1017,12 @@ function Get-xyOpsTags {
 		[Parameter(Mandatory = $false)][switch]$Indexed
 	)
 
-	if ([string]::IsNullOrEmpty($xyOps.Secrets)) {
-		$errorRecord = New-XyOpsErrorRecord `
-			-Message 'No secrets have been assigned to this plugin or event. Tags access is currently unavailable.' `
-			-ErrorId 'MissingSecrets' `
-			-Category ([System.Management.Automation.ErrorCategory]::ObjectNotFound) `
-			-Stage 'Execution' `
-			-Code 'XYOPS_MISSING_SECRETS' `
-			-TargetObject '$xyOps.Secrets'
-
-		Write-xyOpsError $errorRecord -Halt
-	}
-
-	$bucketApiKey = $xyOps.secrets."$($xyOps.params.bucketapikeyvariable)"
-	$apiUri = "$($xyOps.base_url)/api/app/get_tags/v1"
-
 	$null = $enableDebug ? (Write-xyOpsJobOutput "[Get-xyOpsTags] Invoking xyOps API: $($apiUri)" -Level debug) : $null
 
-	$requestSplat = @{
-		Uri     = $apiUri
-		Method  = 'GET'
-		Headers = @{
-			'X-API-KEY' = $bucketApiKey
-		}
-	}
-
-	try {
-		$allTags = (Invoke-RestMethod @requestSplat).rows
-	}
-	catch {
-		$errorRecord = New-XyOpsErrorRecord `
-			-Message 'There was an issue getting tags.' `
-			-ErrorId 'APIError' `
-			-Category ([System.Management.Automation.ErrorCategory]::ReadError) `
-			-Stage 'Execution' `
-			-Code 'XYOPS_API_ERROR' `
-			-TargetObject $null `
-			-InnerErrorRecord $_
-
-		Write-xyOpsError $errorRecord -Halt
-	}
+	$allTags = (Invoke-xyOpsRestApi `
+			-Endpoint '/api/app/get_tags/v1' `
+			-Method 'GET' `
+			-ErrorMessage 'There was an issue retrieving tags.').rows
 
 	if ($Tags) {
 		if ($Indexed.IsPresent) {
@@ -1423,87 +1146,78 @@ function Send-xyOpsEmail {
 		Write-xyOpsError $errorRecord -Halt
 	}
 
-	$apiKey = $xyOps.secrets."$($xyOps.params.sendemailapikeyvariable)"
-	$apiUri = "$($xyOps.base_url)/api/app/send_email/v1"
+	if ([string]::IsNullOrEmpty($xyOps.params.sendemailapikeyvariable)) {
+		$errorRecord = New-XyOpsErrorRecord `
+			-Message 'The ''Send Email API Key Variable Name'' parameter is not set. Email access is currently unavailable.' `
+			-ErrorId 'MissingApiKeyVariable' `
+			-Category ([System.Management.Automation.ErrorCategory]::ObjectNotFound) `
+			-Stage 'Execution' `
+			-Code 'XYOPS_MISSING_PARAM_VAR' `
+			-TargetObject '$xyOps.params.sendemailapikeyvariable'
 
-	$requestSplat = @{
-		Uri         = $apiUri
-		Method      = 'POST'
-		Headers     = @{
-			'X-API-KEY' = $apiKey
-		}
-		ContentType = 'multipart/form-data'
-		Form        = @{
-			json = @{
-				to      = $To -join ','
-				subject = $Subject
-				body    = $Body
-				cc      = $CC -join ','
-				bcc     = $BCC -join ','
-				title   = $Title
-				button  = (-not [string]::IsNullOrEmpty($ButtonLabel) -and -not [string]::IsNullOrEmpty($ButtonUri)) ? "$($ButtonLabel) | $($ButtonUri)" : $null
-				headers = @{
-					Importance          = $Importance
-					'X-MSMail-Priority' = switch ($Importance) {
-						'low' {
-							5 
-						}
-						'normal' {
-							3 
-						}
-						'high' {
-							1 
-						}
+		Write-xyOpsError $errorRecord -Halt
+	}
+
+	$formData = @{
+		json = @{
+			to      = $To -join ','
+			subject = $Subject
+			body    = $Body
+			cc      = $CC -join ','
+			bcc     = $BCC -join ','
+			title   = $Title
+			button  = (-not [string]::IsNullOrEmpty($ButtonLabel) -and -not [string]::IsNullOrEmpty($ButtonUri)) ? "$($ButtonLabel) | $($ButtonUri)" : $null
+			headers = @{
+				Importance          = $Importance
+				'X-MSMail-Priority' = switch ($Importance) {
+					'low' {
+						5 
 					}
-					'X-Priority'        = switch ($Importance) {
-						'low' {
-							5 
-						}
-						'normal' {
-							3 
-						}
-						'high' {
-							1 
-						}
+					'normal' {
+						3 
+					}
+					'high' {
+						1 
+					}
+				}
+				'X-Priority'        = switch ($Importance) {
+					'low' {
+						5 
+					}
+					'normal' {
+						3 
+					}
+					'high' {
+						1 
 					}
 				}
 			}
 		}
 	}
-
+	
 	if (![string]::IsNullOrEmpty($From)) {
-		$requestSplat.Form.json['from'] = $From
+		$formData.json['from'] = $From
 	}
-
-	$requestSplat.Form.json = $requestSplat.Form.json | ConvertTo-Json -Depth 100
+	$formData.json = $formData.json | ConvertTo-Json -Depth 100
 
 	if ($Attachments.Count -gt 0) {
 		$counter = 0
 		foreach ($attachment in $Attachments) {
 			$counter++
-			$requestSplat.Form["file$($counter)"] = (Get-Item -Path $attachment)
+			$formData["file$($counter)"] = (Get-Item -Path $attachment)
 		}
 	}
+	
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsEmail] Email form data: $($formData.json)" -Level debug) : $null
 
-	$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsEmail] Email form data: $($requestSplat.Form.json)" -Level debug) : $null
-	$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsEmail] Invoking xyOps API: $($apiUri)" -Level debug) : $null
+	$null = Invoke-xyOpsRestApi `
+		-Endpoint '/api/app/send_email/v1' `
+		-Method 'POST' `
+		-Form $formData `
+		-ApiKeyVariableName $xyOps.params.sendemailapikeyvariable `
+		-ErrorMessage 'There was an issue sending the email.'
 
-	try {
-		$null = Invoke-RestMethod @requestSplat
-		Write-xyOpsJobOutput 'Email Sent'
-	}
-	catch {
-		$errorRecord = New-XyOpsErrorRecord `
-			-Message 'There was an issue sending the email.' `
-			-ErrorId 'APIError' `
-			-Category ([System.Management.Automation.ErrorCategory]::ReadError) `
-			-Stage 'Execution' `
-			-Code 'XYOPS_API_ERROR' `
-			-TargetObject $null `
-			-InnerErrorRecord $_
-
-		Write-xyOpsError $errorRecord -Halt
-	}
+	Write-xyOpsJobOutput 'Email Sent'
 }
 
 # MARK: Set-xyOpsJobResult
