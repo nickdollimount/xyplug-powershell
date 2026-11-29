@@ -833,7 +833,7 @@ function Set-xyOpsBucketData {
 		[Parameter(Mandatory = $true, Position = 2)][object]$InputObject
 	)
 
-	$null = $enableDebug ? (Write-xyOpsJobOutput "[Set-xyOpsBucketData] Invoking xyOps API: $($apiUri)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Set-xyOpsBucketData] Setting bucket data." -Level debug) : $null
 	
 	$null = Invoke-xyOpsRestApi `
 		-Endpoint '/api/app/write_bucket_data/v1' `
@@ -859,7 +859,7 @@ function Clear-xyOpsBucket {
 		[Parameter(Mandatory = $true, ParameterSetName = 'All')][switch]$All
 	)
 
-	$null = $enableDebug ? (Write-xyOpsJobOutput "[Clear-xyOpsBucket] Invoking xyOps API: $($apiUri)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Clear-xyOpsBucket] Clearing bucket data." -Level debug) : $null
 	$null = Invoke-xyOpsRestApi `
 		-Endpoint '/api/app/empty_bucket/v1' `
 		-Method 'POST' `
@@ -1017,7 +1017,7 @@ function Get-xyOpsTags {
 		[Parameter(Mandatory = $false)][switch]$Indexed
 	)
 
-	$null = $enableDebug ? (Write-xyOpsJobOutput "[Get-xyOpsTags] Invoking xyOps API: $($apiUri)" -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput "[Get-xyOpsTags] Retrieving xyOps tags." -Level debug) : $null
 
 	$allTags = (Invoke-xyOpsRestApi `
 			-Endpoint '/api/app/get_tags/v1' `
