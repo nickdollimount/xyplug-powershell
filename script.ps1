@@ -426,7 +426,15 @@ function New-Filename {
 	)
 
 	if ($Filetype -notmatch '^[a-zA-Z0-9]+$') {
-		Write-xyOpsJobOutput "Invalid Filetype '$($Filetype)'. Filetype can only contain alphanumeric characters." -Level error
+		$errorRecord = New-XyOpsErrorRecord `
+			-Message "Invalid Filetype '$($Filetype)'. Filetype can only contain alphanumeric characters." `
+			-ErrorId 'InvalidFiletype' `
+			-Category ([System.Management.Automation.ErrorCategory]::InvalidData) `
+			-Stage 'Execution' `
+			-Code 'XYOPS_INVALID_FILETYPE' `
+			-TargetObject '$Filetype'
+
+		Write-xyOpsError $errorRecord
 		return $null
 	}
 
@@ -463,12 +471,29 @@ function Send-xyOpsFile {
 			$null = $enableDebug ? (Write-xyOpsJobOutput '[Send-xyOpsFile] File contains data; file added to job output list.' -Level debug) : $null
 		}
 		else {
-			Write-xyOpsJobOutput "[Send-xyOpsFile] The file is 0 bytes.`npath: $($Filename)" -Level error
+			$errorRecord = New-XyOpsErrorRecord `
+				-Message "The file is 0 bytes.`npath: $($Filename)" `
+				-ErrorId 'EmptyFile' `
+				-Category ([System.Management.Automation.ErrorCategory]::InvalidData) `
+				-Stage 'Execution' `
+				-Code 'XYOPS_EMPTY_FILE' `
+				-TargetObject '$file'
+
+			Write-xyOpsError $errorRecord
+
 		}
 	}
  else {
 		$null = $enableDebug ? (Write-xyOpsJobOutput '[Send-xyOpsFile] Checking if file exists... DOES NOT EXIST' -Level debug) : $null
-		Write-xyOpsJobOutput "[Send-xyOpsFile] The file does not exist.`npath: $($Filename)" -Level error
+		$errorRecord = New-XyOpsErrorRecord `
+			-Message "The file does not exist.`npath: $($Filename)" `
+			-ErrorId 'FileNotFound' `
+			-Category ([System.Management.Automation.ErrorCategory]::ObjectNotFound) `
+			-Stage 'Execution' `
+			-Code 'XYOPS_FILE_NOT_FOUND' `
+			-TargetObject '$file'
+
+		Write-xyOpsError $errorRecord
 	}
 
 	$null = $enableDebug ? (Write-xyOpsJobOutput '[Send-xyOpsFile] Adding file to job output list... Complete' -Level debug) : $null
@@ -833,7 +858,7 @@ function Set-xyOpsBucketData {
 		[Parameter(Mandatory = $true, Position = 2)][object]$InputObject
 	)
 
-	$null = $enableDebug ? (Write-xyOpsJobOutput "[Set-xyOpsBucketData] Setting bucket data." -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[Set-xyOpsBucketData] Setting bucket data.' -Level debug) : $null
 	
 	$null = Invoke-xyOpsRestApi `
 		-Endpoint '/api/app/write_bucket_data/v1' `
@@ -859,7 +884,7 @@ function Clear-xyOpsBucket {
 		[Parameter(Mandatory = $true, ParameterSetName = 'All')][switch]$All
 	)
 
-	$null = $enableDebug ? (Write-xyOpsJobOutput "[Clear-xyOpsBucket] Clearing bucket data." -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[Clear-xyOpsBucket] Clearing bucket data.' -Level debug) : $null
 	$null = Invoke-xyOpsRestApi `
 		-Endpoint '/api/app/empty_bucket/v1' `
 		-Method 'POST' `
@@ -1017,7 +1042,7 @@ function Get-xyOpsTags {
 		[Parameter(Mandatory = $false)][switch]$Indexed
 	)
 
-	$null = $enableDebug ? (Write-xyOpsJobOutput "[Get-xyOpsTags] Retrieving xyOps tags." -Level debug) : $null
+	$null = $enableDebug ? (Write-xyOpsJobOutput '[Get-xyOpsTags] Retrieving xyOps tags.' -Level debug) : $null
 
 	$allTags = (Invoke-xyOpsRestApi `
 			-Endpoint '/api/app/get_tags/v1' `
@@ -1296,7 +1321,15 @@ function Push-xyOpsAction {
 	)
 	
 	if ($Condition -eq 'tag' -and !$ConditionTag) {
-		Write-xyOpsJobOutput "Using the 'tag' condition requires supplying the tag in the -ConditionTag parameter." -Level error -Halt
+		$errorRecord = New-XyOpsErrorRecord `
+			-Message "Using the 'tag' condition requires supplying the tag in the -ConditionTag parameter." `
+			-ErrorId 'MissingConditionTag' `
+			-Category ([System.Management.Automation.ErrorCategory]::InvalidArgument) `
+			-Stage 'Execution' `
+			-Code 'XYOPS_MISSING_CONDITION_TAG' `
+			-TargetObject '$ConditionTag'
+
+		Write-xyOpsError $errorRecord -Halt
 	}
 
 	if ($Condition -eq 'tag') {
@@ -1312,7 +1345,15 @@ function Push-xyOpsAction {
 				break
 			}
 			default {
-				Write-xyOpsJobOutput -Message "[Push-xyOpsAction] The tag '$($ConditionTag)' does not exist. Create the tag under [Scheduler > Tags]." -Level error -Halt
+				$errorRecord = New-XyOpsErrorRecord `
+					-Message "The tag '$($ConditionTag)' does not exist. Create the tag under [Scheduler > Tags]." `
+					-ErrorId 'InvalidTag' `
+					-Category ([System.Management.Automation.ErrorCategory]::ObjectNotFound) `
+					-Stage 'Execution' `
+					-Code 'XYOPS_INVALID_TAG' `
+					-TargetObject '$ConditionTag'
+
+				Write-xyOpsError $errorRecord -Halt
 				break
 			}
 		}
@@ -1325,8 +1366,15 @@ function Push-xyOpsAction {
 
 	if ($Email.IsPresent) {
 		if (!$EmailUsers -and !$EmailAddresses) {
-			Write-xyOpsJobOutput '[Push-xyOpsAction] Please specify at least one user using the -EmailUsers parameter or at least one email address using the -EmailAddresses parameter.' -Level error
-			return
+			$errorRecord = New-XyOpsErrorRecord `
+				-Message 'Please specify at least one user using the -EmailUsers parameter or at least one email address using the -EmailAddresses parameter.' `
+				-ErrorId 'MissingRecipients' `
+				-Category ([System.Management.Automation.ErrorCategory]::InvalidArgument) `
+				-Stage 'Execution' `
+				-Code 'XYOPS_MISSING_RECIPIENTS' `
+				-TargetObject $null
+
+			Write-xyOpsError $errorRecord -Halt
 		}
 
 		$actionHash['type'] = 'email'
@@ -1388,7 +1436,15 @@ function Push-xyOpsAction {
 						break
 					}
 					default {
-						Write-xyOpsJobOutput -Message "[Push-xyOpsAction] The tag '$($tag)' does not exist. Create the tag under [Scheduler > Tags]." -Level error -Halt
+						$errorRecord = New-XyOpsErrorRecord `
+							-Message "The tag '$($ConditionTag)' does not exist. Create the tag under [Scheduler > Tags]." `
+							-ErrorId 'InvalidTag' `
+							-Category ([System.Management.Automation.ErrorCategory]::ObjectNotFound) `
+							-Stage 'Execution' `
+							-Code 'XYOPS_INVALID_TAG' `
+							-TargetObject '$ConditionTag'
+
+						Write-xyOpsError $errorRecord -Halt
 						break
 					}
 				}
