@@ -579,26 +579,89 @@ function Send-xyOpsWorkflowData {
 function Send-xyOpsTable {
 	[CmdletBinding(DefaultParameterSetName = 'ObjectData')]
 	param(
-		[Parameter(Mandatory = $true, ParameterSetName = 'ObjectData', Position = 0, ValueFromPipeline)][object[]]$InputObject,
-		[Parameter(Mandatory = $true, ParameterSetName = 'ArrayData')][array]$Rows,
-		[Parameter(Mandatory = $true, ParameterSetName = 'ArrayData')][array]$Header,
-		[Parameter(Mandatory = $false)][string]$Title,
-		[Parameter(Mandatory = $false)][string]$Caption
+		[Parameter(Mandatory = $true, ParameterSetName = 'ObjectData', Position = 0, ValueFromPipeline)]
+		[object[]]$InputObject,
+
+		[Parameter(Mandatory = $true, ParameterSetName = 'ArrayData')]
+		[array]$Rows,
+
+		[Parameter(Mandatory = $true, ParameterSetName = 'ArrayData')]
+		[array]$Header,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'ObjectData')]
+		[Parameter(Mandatory = $false, ParameterSetName = 'ArrayData')]
+		[string]$Title,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'ObjectData')]
+		[Parameter(Mandatory = $false, ParameterSetName = 'ArrayData')]
+		[string]$Caption,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'ObjectData')]
+		[Parameter(Mandatory = $false, ParameterSetName = 'ArrayData')]
+		[Parameter(Mandatory = $true, ParameterSetName = 'DeleteData')]
+		[ValidatePattern(
+			'^[A-Za-z0-9_]+$',
+			ErrorMessage = 'Only alphanumberic characters and underscores are allowed.'
+		)][string]$SectionId,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'ObjectData')]
+		[Parameter(Mandatory = $false, ParameterSetName = 'ArrayData')]
+		[switch]$Append,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'DeleteData')]
+		[switch]$Delete
 	)
+
 	begin {
-		$table = @{}
+		if ($PSBoundParameters.ContainsKey('Delete')) {
+			$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsTable] Deleting table section from job output with Id '$($SectionId)'." -Level debug) : $null
+			Send-xyOpsOutput ([pscustomobject]@{
+					xy       = 1
+					sections = @(
+						@{
+							id     = $SectionId
+							delete = $true
+						}
+					)
+				})
+
+			return
+		}
+
+		$section = @{}
+		$section['type'] = 'table'
+
 		$rowsFromInputObject = [System.Collections.Generic.List[object]]::new()
 
 		if ($Title) {
-			$table['title'] = $Title 
+			$section['title'] = $Title 
 		}
 
 		if ($Caption) {
-			$table['caption'] = $Caption 
+			$section['caption'] = $Caption 
 		}
+
+		if ($PSBoundParameters.ContainsKey('Append')) {
+			$section['append'] = $true
+		}
+
+		if (!$PSBoundParameters.ContainsKey('SectionId')) {
+			while ($true) {
+				$tempSectionId = (New-Guid).Guid -replace '-', '_'
+				if ($sectionIdsInUse -notcontains $tempSectionId) {
+					$sectionIdsInUse.Add($tempSectionId)
+					$SectionId = $tempSectionId
+					break
+				}
+			}
+		}
+
+		$section['id'] = $SectionId
 	}
 
 	process {
+		if ($PSBoundParameters.ContainsKey('Delete')) { return }
+
 		if ($InputObject.Count -eq 1) {
 			if ($InputObject[0] -is [pscustomobject]) {
 				$rowsFromInputObject.Add(@($InputObject[0].PSObject.Properties.Value))
@@ -620,27 +683,31 @@ function Send-xyOpsTable {
 	}
 	
 	end {
+		if ($PSBoundParameters.ContainsKey('Delete')) { return }
+
 		if ($InputObject) {
-			$table['rows'] = $rowsFromInputObject
+			$section['rows'] = $rowsFromInputObject
 			if ($InputObject[0] -is [pscustomobject]) {
-				$table['header'] = $InputObject[0].PSObject.Properties.Name
+				$section['header'] = @($InputObject[0].PSObject.Properties.Name)
 			}
 			elseif ($InputObject[0] -is [hashtable]) {
-				$table['header'] = @($InputObject[0].Keys)
+				$section['header'] = @($InputObject[0].Keys)
 			}
 			
 		}
 		else {
 			if ($Header) {
-				$table['header'] = $Header 
+				$section['header'] = $Header 
 			}
 
-			$table['rows'] = $Rows
+			$section['rows'] = $Rows
 		}
 
 		$dataObject = [pscustomobject]@{
-			xy    = 1
-			table = $table
+			xy       = 1
+			sections = @(
+				$section
+			)
 		}
 
 		$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsTable] Sending table to job output:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
@@ -653,27 +720,81 @@ function Send-xyOpsTable {
 
 # MARK: Send-xyOpsHtml
 function Send-xyOpsHtml {
-	[CmdletBinding()]
+	[CmdletBinding(DefaultParameterSetName = 'SendData')]
 	param(
-		[Parameter(Mandatory = $true)][string]$Content,
-		[Parameter(Mandatory = $false)][string]$Title,
-		[Parameter(Mandatory = $false)][string]$Caption
+		[Parameter(Mandatory = $true, ParameterSetName = 'SendData')]
+		[string]$Content,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'SendData')]
+		[string]$Title,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'SendData')]
+		[string]$Caption,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'SendData')]
+		[Parameter(Mandatory = $true, ParameterSetName = 'DeleteData')]
+		[ValidatePattern(
+			'^[A-Za-z0-9_]+$',
+			ErrorMessage = 'Only alphanumberic characters and underscores are allowed.'
+		)][string]$SectionId,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'SendData')]
+		[switch]$Append,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'DeleteData')]
+		[switch]$Delete
 	)
 
-	$html = @{
-		content = $Content
+	if ($PSBoundParameters.ContainsKey('Delete')) {
+		$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsHtml] Deleting HTML section from job output with Id '$($SectionId)'." -Level debug) : $null
+		Send-xyOpsOutput ([pscustomobject]@{
+				xy       = 1
+				sections = @(
+					@{
+						id     = $SectionId
+						delete = $true
+					}
+				)
+			})
+
+		return
 	}
-	
+		
+	$section = @{}
+	$section['type'] = 'html'
+
 	if ($Title) {
-		$html['title'] = $Title 
-	}
-	if ($Caption) {
-		$html['caption'] = $Caption 
+		$section['title'] = $Title 
 	}
 
+	if ($Caption) {
+		$section['caption'] = $Caption 
+	}
+
+	if ($PSBoundParameters.ContainsKey('Append')) {
+		$section['append'] = $true
+	}
+
+	if (!$PSBoundParameters.ContainsKey('SectionId')) {
+		while ($true) {
+			$tempSectionId = (New-Guid).Guid -replace '-', '_'
+			if ($sectionIdsInUse -notcontains $tempSectionId) {
+				$sectionIdsInUse.Add($tempSectionId)
+				$SectionId = $tempSectionId
+				break
+			}
+		}
+	}
+
+	$section['id'] = $SectionId
+
+	$section['content'] = $Content
+	
 	$dataObject = [pscustomobject]@{
-		xy   = 1
-		html = $html
+		xy       = 1
+		sections = @(
+			$section
+		)
 	}
 
 	$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsHtml] Sending html to job output:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
@@ -683,27 +804,81 @@ function Send-xyOpsHtml {
 
 # MARK: Send-xyOpsText
 function Send-xyOpsText {
-	[CmdletBinding()]
+	[CmdletBinding(DefaultParameterSetName = 'SendData')]
 	param(
-		[Parameter(Mandatory = $true)][string]$Content,
-		[Parameter(Mandatory = $false)][string]$Title,
-		[Parameter(Mandatory = $false)][string]$Caption
+		[Parameter(Mandatory = $true, ParameterSetName = 'SendData')]
+		[string]$Content,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'SendData')]
+		[string]$Title,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'SendData')]
+		[string]$Caption,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'SendData')]
+		[Parameter(Mandatory = $true, ParameterSetName = 'DeleteData')]
+		[ValidatePattern(
+			'^[A-Za-z0-9_]+$',
+			ErrorMessage = 'Only alphanumberic characters and underscores are allowed.'
+		)][string]$SectionId,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'SendData')]
+		[switch]$Append,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'DeleteData')]
+		[switch]$Delete
 	)
 
-	$text = @{
-		content = $Content
-	}
-	
-	if ($Title) {
-		$text['title'] = $Title 
-	}
-	if ($Caption) {
-		$text['caption'] = $Caption 
+	if ($PSBoundParameters.ContainsKey('Delete')) {
+		$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsText] Deleting text section from job output with Id '$($SectionId)'." -Level debug) : $null
+		Send-xyOpsOutput ([pscustomobject]@{
+				xy       = 1
+				sections = @(
+					@{
+						id     = $SectionId
+						delete = $true
+					}
+				)
+			})
+
+		return
 	}
 
+	$section = @{}
+	$section['type'] = 'text'
+
+	if ($Title) {
+		$section['title'] = $Title 
+	}
+
+	if ($Caption) {
+		$section['caption'] = $Caption 
+	}
+
+	if ($PSBoundParameters.ContainsKey('Append')) {
+		$section['append'] = $true
+	}
+
+	if (!$PSBoundParameters.ContainsKey('SectionId')) {
+		while ($true) {
+			$tempSectionId = (New-Guid).Guid -replace '-', '_'
+			if ($sectionIdsInUse -notcontains $tempSectionId) {
+				$sectionIdsInUse.Add($tempSectionId)
+				$SectionId = $tempSectionId
+				break
+			}
+		}
+	}
+
+	$section['id'] = $SectionId
+
+	$section['content'] = $Content
+
 	$dataObject = [pscustomobject]@{
-		xy   = 1
-		text = $text
+		xy       = 1
+		sections = @(
+			$section
+		)
 	}
 
 	$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsText] Sending text to job output:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
@@ -713,27 +888,81 @@ function Send-xyOpsText {
 
 # MARK: Send-xyOpsMarkdown
 function Send-xyOpsMarkdown {
-	[CmdletBinding()]
+	[CmdletBinding(DefaultParameterSetName = 'SendData')]
 	param(
-		[Parameter(Mandatory = $true)][string]$Content,
-		[Parameter(Mandatory = $false)][string]$Title,
-		[Parameter(Mandatory = $false)][string]$Caption
+		[Parameter(Mandatory = $true, ParameterSetName = 'SendData')]
+		[string]$Content,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'SendData')]
+		[string]$Title,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'SendData')]
+		[string]$Caption,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'SendData')]
+		[Parameter(Mandatory = $true, ParameterSetName = 'DeleteData')]
+		[ValidatePattern(
+			'^[A-Za-z0-9_]+$',
+			ErrorMessage = 'Only alphanumberic characters and underscores are allowed.'
+		)][string]$SectionId,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'SendData')]
+		[switch]$Append,
+
+		[Parameter(Mandatory = $false, ParameterSetName = 'DeleteData')]
+		[switch]$Delete
 	)
 
-	$markdown = @{
-		content = $Content
+	if ($PSBoundParameters.ContainsKey('Delete')) {
+		$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsMarkdown] Deleting markdown section from job output with Id '$($SectionId)'." -Level debug) : $null
+		Send-xyOpsOutput ([pscustomobject]@{
+				xy       = 1
+				sections = @(
+					@{
+						id     = $SectionId
+						delete = $true
+					}
+				)
+			})
+
+		return
 	}
-	
+
+	$section = @{}
+	$section['type'] = 'markdown'
+
 	if ($Title) {
-		$markdown['title'] = $Title 
+		$section['title'] = $Title 
 	}
+
 	if ($Caption) {
-		$markdown['caption'] = $Caption 
+		$section['caption'] = $Caption 
 	}
+
+	if ($PSBoundParameters.ContainsKey('Append')) {
+		$section['append'] = $true
+	}
+
+	if (!$PSBoundParameters.ContainsKey('SectionId')) {
+		while ($true) {
+			$tempSectionId = (New-Guid).Guid -replace '-', '_'
+			if ($sectionIdsInUse -notcontains $tempSectionId) {
+				$sectionIdsInUse.Add($tempSectionId)
+				$SectionId = $tempSectionId
+				break
+			}
+		}
+	}
+
+	$section['id'] = $SectionId
+
+	$section['content'] = $Content
 
 	$dataObject = [pscustomobject]@{
 		xy       = 1
-		markdown = $markdown
+		sections = @(
+			$section
+		)
 	}
 
 	$null = $enableDebug ? (Write-xyOpsJobOutput "[Send-xyOpsMarkdown] Sending markdown to job output:`n$($dataObject | ConvertTo-Json -Depth 100)" -Level debug) : $null
@@ -1550,6 +1779,8 @@ function Protect-xyOpsSensitiveText {
 
 # MARK: Begin
 try {
+	$sectionIdsInUse = [System.Collections.Generic.List[string]]::new()
+
 	$ansiStyleMap = @{
 		'Regular'                 = @{
 			'Black'  = '[0;30m'

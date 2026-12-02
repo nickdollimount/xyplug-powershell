@@ -1224,8 +1224,9 @@ Push-xyOpsAction -Condition tag -ConditionTag 'Production' -RunEvent -RunEventId
 > #### Send-xyOpsTable
 
 ```
-Send-xyOpsTable -Rows <array> [-Header <array>] [-Title <string>] [-Caption <string>]
-Send-xyOpsTable -InputObject <array[object]> [-Title <string>] [-Caption <string>]
+Send-xyOpsTable -Rows <array> [-Header <array>] [-Title <string>] [-Caption <string>] [-SectionId <string>] [-Append]
+Send-xyOpsTable -InputObject <array[object]> [-Title <string>] [-Caption <string>] [-SectionId <string>] [-Append]
+Send-xyOpsTable -Delete [-SectionId <string>]
 ```
 
 	.SYNOPSIS
@@ -1248,6 +1249,15 @@ Send-xyOpsTable -InputObject <array[object]> [-Title <string>] [-Caption <string
 	
 	.PARAMETER Caption
 		Optional caption displayed under the table.
+	
+	.PARAMETER SectionId
+		Optional section Id. Supplying a value allows you to overwrite, append to, or delete a specific section. The section Id can only be a combination of upper and lower case letters, numbers and underscores.
+	
+	.PARAMETER Append
+		Optional switch that allows you to append to an existing section by also supplying a section Id via the -SectionId parameter. If no section Id is supplied, this switch will have no affect and a new section will be created.
+	
+	.PARAMETER Delete
+		Optional switch that allows you to delete an existing section by also supplying a section Id via the -SectionId parameter. When providing this switch, the -SectionId parameter is required.
 
 Examples:
 
@@ -1281,9 +1291,15 @@ $list = @(
     }
 )
 
-$list | Send-xyOpsTable -Title 'Output - People' -Caption 'Main List'
+$list | Send-xyOpsTable -Title 'Output - People' -Caption 'Main List' -SectionId 'guests_section'
 # or
-Send-xyOpsTable $list
+Send-xyOpsTable $list -SectionId 'guests_section'
+
+# Append section
+Send-xyOpsTable $list -Append -SectionId 'guests_section'
+
+# Delete section
+Send-xyOpsTable -Delete -SectionId 'guests_section'
 ```
 [UI Display Functions](#ui-display-functions)
 
@@ -1291,7 +1307,8 @@ Send-xyOpsTable $list
 > #### Send-xyOpsHtml
 
 ```
-Send-xyOpsHtml -Content <string> [-Title <string>] [-Caption <string>]
+Send-xyOpsHtml -Content <string> [-Title <string>] [-Caption <string>] [-SectionId <string>] [-Append]
+Send-xyOpsHtml -Delete [-SectionId <string>]
 ```
 
 	.SYNOPSIS
@@ -1309,11 +1326,26 @@ Send-xyOpsHtml -Content <string> [-Title <string>] [-Caption <string>]
 	.PARAMETER Caption
 		Optional caption displayed under the content.
 
+	.PARAMETER SectionId
+		Optional section Id. Supplying a value allows you to overwrite, append to, or delete a specific section. The section Id can only be a combination of upper and lower case letters, numbers and underscores.
+	
+	.PARAMETER Append
+		Optional switch that allows you to append to an existing section by also supplying a section Id via the -SectionId parameter. If no section Id is supplied, this switch will have no affect and a new section will be created.
+	
+	.PARAMETER Delete
+		Optional switch that allows you to delete an existing section by also supplying a section Id via the -SectionId parameter. When providing this switch, the -SectionId parameter is required.
+
 Examples:
 
 ```powershell
 $html = "<h3>Summary</h3><ul><li>Total: <b>1000</b></li></ul>"
-Send-xyOpsHtml -Content $html -Title "Results"
+Send-xyOpsHtml -Content $html -Title "Results" -SectionId 'results_section'
+
+# Append section
+Send-xyOpsHtml -Content "<p>End of data</p>" -SectionId 'results_section'
+
+# Delete section
+Send-xyOpsHtml -Delete -SectionId 'results_section'
 ```
 [UI Display Functions](#ui-display-functions)
 
@@ -1321,7 +1353,8 @@ Send-xyOpsHtml -Content $html -Title "Results"
 > #### Send-xyOpsText
 
 ```
-Send-xyOpsText -Content <string> [-Title <string>] [-Caption <string>]
+Send-xyOpsText -Content <string> [-Title <string>] [-Caption <string>] [-SectionId <string>] [-Append]
+Send-xyOpsText -Delete [-SectionId <string>]
 ```
 
 	.SYNOPSIS
@@ -1339,11 +1372,27 @@ Send-xyOpsText -Content <string> [-Title <string>] [-Caption <string>]
 	.PARAMETER Caption
 		Optional caption displayed under the content.
 
+	.PARAMETER SectionId
+		Optional section Id. Supplying a value allows you to overwrite, append to, or delete a specific section. The section Id can only be a combination of upper and lower case letters, numbers and underscores.
+	
+	.PARAMETER Append
+		Optional switch that allows you to append to an existing section by also supplying a section Id via the -SectionId parameter. If no section Id is supplied, this switch will have no affect and a new section will be created.
+	
+	.PARAMETER Delete
+		Optional switch that allows you to delete an existing section by also supplying a section Id via the -SectionId parameter. When providing this switch, the -SectionId parameter is required.
+
 Examples:
 
 ```powershell
 $logContent = Get-Content "/var/log/app.log" -Raw
-Send-xyOpsText -Content $logContent -Title "Application Log"
+Send-xyOpsText -Content $logContent -Title "Application Log" -SectionId 'log_section'
+
+# Append section
+$logContent = Get-Content "/var/log/system.log" -Raw
+Send-xyOpsText -Content $logContent -Append -SectionId 'log_section'
+
+# Delete section
+Send-xyOpsText -Delete -SectionId 'log_section'
 ```
 [UI Display Functions](#ui-display-functions)
 
@@ -1351,7 +1400,8 @@ Send-xyOpsText -Content $logContent -Title "Application Log"
 > #### Send-xyOpsMarkdown
 
 ```
-Send-xyOpsMarkdown -Content <string> [-Title <string>] [-Caption <string>]
+Send-xyOpsMarkdown -Content <string> [-Title <string>] [-Caption <string>] [-SectionId <string>] [-Append]
+Send-xyOpsMarkdown -Delete [-SectionId <string>]
 ```
 
 	.SYNOPSIS
@@ -1368,12 +1418,28 @@ Send-xyOpsMarkdown -Content <string> [-Title <string>] [-Caption <string>]
 	
 	.PARAMETER Caption
 		Optional caption displayed under the content.
+	
+	.PARAMETER SectionId
+		Optional section Id. Supplying a value allows you to overwrite, append to, or delete a specific section. The section Id can only be a combination of upper and lower case letters, numbers and underscores.
+	
+	.PARAMETER Append
+		Optional switch that allows you to append to an existing section by also supplying a section Id via the -SectionId parameter. If no section Id is supplied, this switch will have no affect and a new section will be created.
+	
+	.PARAMETER Delete
+		Optional switch that allows you to delete an existing section by also supplying a section Id via the -SectionId parameter. When providing this switch, the -SectionId parameter is required.
 
 Examples:
 
 ```powershell
 $md = "## Results`n- **Success**: 98%`n- **Failed**: 2%"
-Send-xyOpsMarkdown -Content $md -Title "Summary"
+Send-xyOpsMarkdown -Content $md -Title "Summary" -SectionId 'markdown_section'
+
+# Append section
+$md = "`nCompleted Successfully!"
+Send-xyOpsMarkdown -Content $md -Append -SectionId 'markdown_section'
+
+# Delete section
+Send-xyOpsMarkdown -Delete -SectionId 'markdown_section'
 ```
 [UI Display Functions](#ui-display-functions)
 
