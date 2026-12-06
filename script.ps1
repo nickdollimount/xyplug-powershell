@@ -1420,7 +1420,7 @@ function Send-xyOpsEmail {
 			cc      = $CC -join ','
 			bcc     = $BCC -join ','
 			title   = $Title
-			button  = (-not [string]::IsNullOrEmpty($ButtonLabel) -and -not [string]::IsNullOrEmpty($ButtonUri)) ? "$($ButtonLabel) | $($ButtonUri)" : $null
+			button  = (-not [string]::IsNullOrEmpty($ButtonLabel) -and -not [string]::IsNullOrEmpty($ButtonUri)) ? "$($ButtonLabel) | $($ButtonUri)" : ''
 			headers = @{
 				Importance          = $Importance
 				'X-MSMail-Priority' = switch ($Importance) {
