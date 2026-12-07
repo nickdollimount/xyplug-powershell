@@ -464,9 +464,9 @@ function Send-xyOpsFile {
 	
 	$null = $enableDebug ? (Write-xyOpsJobOutput '[Send-xyOpsFile] Checking if file exists...' -Level debug) : $null
 
-	$file = @(Get-ChildItem $Filename -ErrorAction SilentlyContinue)
+	$file = Get-Item $Filename -ErrorAction SilentlyContinue
 	if ($file) {
-		if ($file.Size -gt 0) {
+		if ($file.Length -gt 0) {
 			$null = $filesToUpload.add($Filename)
 			$null = $enableDebug ? (Write-xyOpsJobOutput '[Send-xyOpsFile] File contains data; file added to job output list.' -Level debug) : $null
 		}
